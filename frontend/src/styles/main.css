@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
+
+/* ── Дизайн-токены «Пенки»: фарфор и сосна ─────────────────────────── */
+
+@theme {
+  --font-sans: 'Onest Variable', 'Onest', ui-sans-serif, system-ui, sans-serif;
+
+  /* Поверхности и текст */
+  --color-porcelain: #f4f7f6; /* фон страницы */
+  --color-surface: #ffffff; /* карточки, поля */
+  --color-ink: #123331; /* основной текст */
+  --color-muted: #5f7470; /* вторичный текст */
+  --color-line: #dce7e3; /* тонкие линии */
+
+  /* Бренд */
+  --color-brand: #107a6e;
+  --color-brand-hover: #0b5d54;
+  --color-brand-soft: #d9f2ea;
+  --color-on-brand: #ffffff;
+
+  /* Акценты */
+  --color-coral: #e5533d; /* скидки */
+  --color-coral-soft: #fdeae5;
+  --color-amber: #b45309; /* мало на складе */
+  --color-amber-soft: #fdf0d5;
+  --color-star: #e8a33d; /* рейтинг */
+
+  /* Форма и глубина */
+  --radius-card: 20px;
+  --radius-field: 12px;
+  --shadow-card: 0 1px 2px rgb(18 51 49 / 0.05), 0 12px 32px -16px rgb(18 51 49 / 0.18);
+  --shadow-pop: 0 4px 12px rgb(18 51 49 / 0.1), 0 24px 48px -24px rgb(18 51 49 / 0.3);
+
+  /* Fluid display-шкала */
+  --text-display: clamp(2.4rem, 1.3rem + 4.4vw, 4rem);
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.025em;
+  --text-display--font-weight: 800;
+  --text-h2: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  --text-h2--line-height: 1.12;
+  --text-h2--letter-spacing: -0.02em;
+  --text-h2--font-weight: 700;
+}
+
+/* Тёмная тема: глубокая сосна, а не чёрный */
+html[data-theme='dark'] {
+  --color-porcelain: #0e211f;
+  --color-surface: #16302c;
+  --color-ink: #e9f2ef;
+  --color-muted: #9db5b0;
+  --color-line: #274741;
+
+  --color-brand: #3ecfb9;
+  --color-brand-hover: #71e2d0;
+  --color-brand-soft: #1d3d36;
+  --color-on-brand: #06211d;
+
+  --color-coral: #ff8a70;
+  --color-coral-soft: #3d231c;
+  --color-amber: #f5c463;
+  --color-amber-soft: #3a2e15;
+  --color-star: #f0b45c;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 4px 12px rgb(0 0 0 / 0.35), 0 24px 48px -24px rgb(0 0 0 / 0.6);
+}
+
+/* ── Пользовательские утилиты ─────────────────────────────────────── */
+
+/* Мотив «щетины»: расчёска вертикальных штрихов. */
+@utility bristles {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 9px);
+}
+
+@layer base {
+  body {
+    @apply bg-porcelain font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background: var(--color-brand-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-150 select-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-brand text-on-brand hover:bg-brand-hover;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:border-brand hover:text-brand;
+  }
+  .btn-ghost {
+    @apply text-muted hover:bg-brand-soft hover:text-ink;
+  }
+  .btn-lg {
+    @apply h-12 px-6 text-base;
+  }
+  .btn-md {
+    @apply h-10 px-4 text-sm;
+  }
+  .btn-sm {
+    @apply h-8 px-3 text-sm;
+  }
+
+  .field {
+    @apply w-full rounded-field border border-line bg-surface px-3.5 py-2.5 text-ink transition-colors placeholder:text-muted/70 focus:border-brand focus:outline-none;
+  }
+  .field-invalid {
+    @apply border-coral;
+  }
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium;
+  }
+  .field-error {
+    @apply mt-1 block text-sm text-coral;
+  }
+
+  .card {
+    @apply rounded-card border border-line/60 bg-surface shadow-card;
+  }
+
+  .page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .link {
+    @apply text-brand underline-offset-4 hover:text-brand-hover hover:underline;
+  }
+}

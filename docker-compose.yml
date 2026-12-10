@@ -1,0 +1,68 @@
+name: tbstore
+
+# Локальная разработка и смоук-проверки: postgres + backend + frontend.
+# Пароль БД ниже — только для локального окружения (в k8s секреты отдельные).
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tbstore
+      POSTGRES_PASSWORD: tbstore
+      POSTGRES_DB: tbstore
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tbstore -d tbstore"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://tbstore:tbstore@postgres:5432/tbstore?sslmode=disable
+      HTTP_ADDR: ":8080"
+      LOG_LEVEL: info
+      RATE_LIMIT_RPS: "300"
+      RATE_LIMIT_BURST: "600"
+      # Бэкенд в этой топологии доступен только через nginx, который выставляет
+      # X-Forwarded-For — доверяем ему (как в k8s за ingress).
+      TRUST_PROXY_HEADERS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 3s
+
+  # E2E-прогон запускается отдельно: make test-e2e (profile "e2e").
+  e2e:
+    build: ./e2e
+    environment:
+      BASE_URL: http://frontend:8080
+    depends_on:
+      frontend:
+        condition: service_healthy
+    profiles: ["e2e"]
+
+volumes:
+  pgdata:

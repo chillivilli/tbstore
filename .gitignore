@@ -1,0 +1,30 @@
+# Go
+backend/bin/
+backend/coverage.out
+*.test
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Playwright
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.playwright/
+e2e/node_modules/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# Docker
+docker-compose.override.yml
