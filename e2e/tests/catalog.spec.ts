@@ -17,6 +17,8 @@ test.describe('Каталог', () => {
     await page.getByTestId('search-input').fill('PureSoft')
     await expect(page).toHaveURL(/search=PureSoft/)
     await expect(page.getByTestId('results-count')).toContainText('Найдено')
+    // Сетка остаётся старой во время обновления — ждём конец загрузки.
+    await expect(page.getByTestId('product-grid')).toHaveAttribute('aria-busy', 'false')
 
     // Все выданные товары принадлежат бренду PureSoft.
     const cards = page.locator('[data-testid="product-card"]')
@@ -31,12 +33,28 @@ test.describe('Каталог', () => {
     await page.goto('/catalog?sort=price_asc')
 
     await expect(page.getByTestId('sort-select')).toHaveValue('price_asc')
+    await expect(page.getByTestId('product-grid')).toHaveAttribute('aria-busy', 'false')
     const prices = (await page.locator('[data-testid="product-card"]').allInnerTexts()).map(
       firstPrice,
     )
     expect(prices.length).toBeGreaterThan(1)
     for (let i = 1; i < prices.length; i++) {
       expect(prices[i]!).toBeGreaterThanOrEqual(prices[i - 1]!)
+    }
+  })
+
+  test('фильтр по бренду: чекбокс DentPro даёт только его товары', async ({ page }) => {
+    await page.goto('/catalog')
+
+    await page.getByTestId('brand-DentPro').check()
+    await expect(page).toHaveURL(/brands=DentPro/)
+    await expect(page.getByTestId('product-grid')).toHaveAttribute('aria-busy', 'false')
+    await expect(page.getByTestId('results-count')).toContainText('3 товара')
+
+    const names = await page.locator('[data-testid="product-card"]').allInnerTexts()
+    expect(names).toHaveLength(3)
+    for (const text of names) {
+      expect(text).toContain('DentPro')
     }
   })
 
@@ -49,6 +67,7 @@ test.describe('Каталог', () => {
 
     await page.getByRole('button', { name: 'Следующая страница' }).click()
     await expect(page).toHaveURL(/page=2/)
+    await expect(page.getByTestId('product-grid')).toHaveAttribute('aria-busy', 'false')
     await expect(page.locator('[data-testid="product-card"]')).toHaveCount(12)
     await expect(page.getByRole('button', { name: 'Следующая страница' })).toBeDisabled()
   })
@@ -61,6 +80,7 @@ test.describe('Каталог', () => {
 
     await page.getByTestId('max-price').fill('1000')
     await expect(page).toHaveURL(/max_price=1000/)
+    await expect(page.getByTestId('product-grid')).toHaveAttribute('aria-busy', 'false')
 
     const prices = (await page.locator('[data-testid="product-card"]').allInnerTexts()).map(
       firstPrice,

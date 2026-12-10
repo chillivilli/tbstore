@@ -52,7 +52,7 @@ func TestBuildProductWhereAllFilters(t *testing.T) {
 		" WHERE ",
 		"c.slug = $1",
 		"(p.name ILIKE $2 OR p.brand ILIKE $2 OR p.description ILIKE $2)",
-		"p.brand = ANY($3)",
+		"lower(p.brand) = ANY($3)",
 		"p.price_cents >= $4",
 		"p.price_cents <= $5",
 		"p.stock > 0",

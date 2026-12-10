@@ -128,7 +128,10 @@ func buildProductWhere(q domain.ProductQuery) (string, []any) {
 			likePattern(q.Search))
 	}
 	if len(q.Brands) > 0 {
-		add("p.brand = ANY("+next()+")", q.Brands)
+		// Бренды в БД — отображаемые имена в разном регистре («DentPro»),
+		// а нормализация запроса приводит их к нижнему регистру для дедупа
+		// и ключа кеша. Сравниваем без учёта регистра.
+		add("lower(p.brand) = ANY("+next()+")", q.Brands)
 	}
 	if q.MinPriceCents != nil {
 		add("p.price_cents >= "+next(), *q.MinPriceCents)
