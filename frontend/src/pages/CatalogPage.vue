@@ -2,7 +2,7 @@
 // Каталог: фильтры и сортировка живут в URL query — состояния можно
 // поделиться и вернуть назад кнопкой браузера.
 
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/EmptyState.vue'
@@ -64,6 +64,22 @@ const list = ref<ProductList | null>(null)
 const loading = ref(true)
 const error = ref('')
 let requestToken = 0
+
+// Скелетоны — только первая загрузка. Дальше старые карточки остаются на
+// месте (stale-while-revalidate): сетка лишь слегка гаснет, пока приходит
+// новый ответ, — никакой вспышки пустых карточек и скачков вёрстки.
+const initialLoading = computed(() => loading.value && list.value === null)
+const refreshing = computed(() => loading.value && list.value !== null)
+
+// Полоска загрузки появляется, только если ответ затянулся: при ~2 мс из
+// кеша она не успеет мелькнуть и не будет дёргать глаз.
+const showBar = ref(false)
+let barTimer: ReturnType<typeof setTimeout> | undefined
+watch(refreshing, (value) => {
+  clearTimeout(barTimer)
+  if (value) barTimer = setTimeout(() => { showBar.value = true }, 150)
+  else showBar.value = false
+})
 
 // URL → форма.
 watch(
@@ -191,6 +207,12 @@ onMounted(async () => {
     // Фильтры останутся пустыми — каталог продолжает работать.
   }
 })
+
+onScopeDispose(() => {
+  clearTimeout(searchTimer)
+  clearTimeout(priceTimer)
+  clearTimeout(barTimer)
+})
 </script>
 
 <template>
@@ -198,7 +220,7 @@ onMounted(async () => {
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-h2">Каталог</h1>
-        <p v-if="list && !loading" class="mt-1 text-sm text-muted" data-testid="results-count">
+        <p v-if="list" class="mt-1 text-sm text-muted" data-testid="results-count">
           Найдено: {{ plural(list.total, ['товар', 'товара', 'товаров']) }}
         </p>
       </div>
@@ -339,47 +361,80 @@ onMounted(async () => {
           </label>
         </div>
 
-        <EmptyState v-if="error" title="Ошибка загрузки" :text="error">
-          <button type="button" class="btn btn-primary btn-md mt-2" @click="load">Повторить</button>
-        </EmptyState>
-
-        <template v-else-if="!loading && list && list.items.length === 0">
-          <EmptyState
-            title="Ничего не нашлось"
-            text="Попробуйте изменить запрос или сбросить фильтры."
-          >
-            <button
-              type="button"
-              class="btn btn-primary btn-md mt-2"
-              @click="resetFilters"
-            >
-              Сбросить фильтры
-            </button>
-          </EmptyState>
-        </template>
-
-        <template v-else>
+        <div class="relative">
+          <!-- Тонкая полоса загрузки: только для затянувшихся ответов. -->
           <div
-            class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
-            :aria-busy="loading"
-            data-testid="product-grid"
+            v-if="showBar"
+            class="absolute -top-3 right-0 left-0 h-0.5 overflow-hidden rounded-full bg-line/70"
+            aria-hidden="true"
           >
-            <template v-if="loading">
-              <SkeletonCard v-for="i in PAGE_SIZE" :key="i" />
-            </template>
-            <ProductCard v-for="p in list?.items ?? []" v-else :key="p.slug" :product="p" />
+            <div class="loading-bar h-full w-2/5 rounded-full bg-brand"></div>
           </div>
 
-          <div class="mt-10">
-            <Pagination
-              v-if="list"
-              :page="list.page"
-              :total-pages="list.total_pages"
-              @change="changePage"
-            />
+          <div
+            class="transition-opacity duration-200"
+            :class="refreshing ? 'opacity-40' : 'opacity-100'"
+          >
+            <EmptyState v-if="error" title="Ошибка загрузки" :text="error">
+              <button type="button" class="btn btn-primary btn-md mt-2" @click="load">Повторить</button>
+            </EmptyState>
+
+            <template v-else-if="list && list.items.length === 0">
+              <EmptyState
+                title="Ничего не нашлось"
+                text="Попробуйте изменить запрос или сбросить фильтры."
+              >
+                <button
+                  type="button"
+                  class="btn btn-primary btn-md mt-2"
+                  @click="resetFilters"
+                >
+                  Сбросить фильтры
+                </button>
+              </EmptyState>
+            </template>
+
+            <template v-else>
+              <div
+                class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+                :aria-busy="loading"
+                data-testid="product-grid"
+              >
+                <template v-if="initialLoading">
+                  <SkeletonCard v-for="i in PAGE_SIZE" :key="i" />
+                </template>
+                <ProductCard v-for="p in list?.items ?? []" v-else :key="p.slug" :product="p" />
+              </div>
+
+              <div class="mt-10">
+                <Pagination
+                  v-if="list"
+                  :page="list.page"
+                  :total-pages="list.total_pages"
+                  @change="changePage"
+                />
+              </div>
+            </template>
           </div>
-        </template>
+        </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Индикативная полоса: движется туда-обратно, глобальный
+   prefers-reduced-motion kill-switch её гасит. */
+.loading-bar {
+  animation: loading-bar-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes loading-bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+</style>

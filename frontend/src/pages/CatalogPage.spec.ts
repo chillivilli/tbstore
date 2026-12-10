@@ -56,6 +56,42 @@ describe('CatalogPage', () => {
     expect(w.find('[data-testid="results-count"]').text()).toBe('Найдено: 2 товара')
   })
 
+  it('при смене фильтра старые карточки остаются на месте, без скелетонов', async () => {
+    const w = await mountCatalog()
+    await vi.waitFor(() => {
+      expect(w.findAll('[data-testid="product-card"]')).toHaveLength(2)
+    })
+
+    // Следующий ответ намеренно затягиваем: разрешим его вручную позже.
+    let release: (() => void) | undefined
+    vi.mocked(api.products).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve(makeProductList([makeProduct({ slug: 'c', name: 'C' })], { total: 1 }))
+        }),
+    )
+
+    // Радио категорий рисуются после ответа /categories.
+    await vi.waitFor(() => {
+      expect(w.find('[data-testid="category-kids"]').exists()).toBe(true)
+    })
+    await w.find('[data-testid="category-kids"]').trigger('change')
+
+    // Сетка гаснет (запрос ушёл), но старые карточки на месте и скелетонов нет.
+    await vi.waitFor(() => {
+      expect(w.find('.opacity-40').exists()).toBe(true)
+    })
+    expect(w.findAll('[data-testid="product-card"]')).toHaveLength(2)
+    expect(w.find('.animate-pulse').exists()).toBe(false)
+
+    release?.()
+    await vi.waitFor(() => {
+      expect(w.findAll('[data-testid="product-card"]')).toHaveLength(1)
+    })
+    expect(w.find('.opacity-40').exists()).toBe(false)
+  })
+
   it('запрашивает первую страницу с размером 12', async () => {
     await mountCatalog()
     await vi.waitFor(() => expect(vi.mocked(api.products)).toHaveBeenCalled())

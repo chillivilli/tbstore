@@ -28,3 +28,6 @@ e2e/node_modules/
 
 # Docker
 docker-compose.override.yml
+
+# Playwright MCP session artifacts
+.playwright-mcp/
